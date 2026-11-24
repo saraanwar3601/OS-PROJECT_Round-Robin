@@ -512,8 +512,13 @@
      * STUDENT TASK:
      * This is the function students will modify into Round Robin (RR).
      */
-    function executeScheduler(initialProcs, csOverhead = 1.0) {
-      // Deep clone input to avoid side effects
+    function executeScheduler(initialProcs, csOverhead = 1.0, algo = 'FCFS', quantum = 10.0) {
+      return (algo === 'RR')
+        ? executeRoundRobin(initialProcs, csOverhead, quantum)
+        : executeFCFS(initialProcs, csOverhead);
+
+      function executeFCFS(initialProcs, csOverhead = 1.0) {
+        // Deep clone input to avoid side effects
       const procs = initialProcs.map(p => ({
         ...p,
         remaining_time: p.burst_time,
@@ -586,31 +591,63 @@
         completed.push(p);
       }
 
-      // Compute System-Wide Aggregate KPIs
-      const n = completed.length;
-      const totalBurst = completed.reduce((sum, p) => sum + p.burst_time, 0);
-      const totalTAT = completed.reduce((sum, p) => sum + p.turnaround_time, 0);
-      const totalWT = completed.reduce((sum, p) => sum + p.waiting_time, 0);
-      const totalRT = completed.reduce((sum, p) => sum + p.response_time, 0);
-      const cpuUtilization = (totalBurst / currentTime) * 100.0;
-      const throughput = (n / currentTime) * 1000.0; // Processes completed per 1,000 ms
-
-      return {
+      return{
         completed,
         ganttEvents,
-        metrics: {
-          makespan: parseFloat(currentTime.toFixed(2)),
-          contextSwitches: totalContextSwitches,
-          totalCSTime: parseFloat(totalCSOverhead.toFixed(2)),
-          cpuUtilization: parseFloat(cpuUtilization.toFixed(2)),
-          avgTAT: parseFloat((totalTAT / n).toFixed(2)),
-          avgWT: parseFloat((totalWT / n).toFixed(2)),
-          avgRT: parseFloat((totalRT / n).toFixed(2)),
-          throughput: parseFloat(throughput.toFixed(4)),
-          totalBurst: parseFloat(totalBurst.toFixed(2))
-        }
+        metrics: computeMetrics(completed, currentTime, totalContextSwitches, totalCSOverhead)
       };
     }
+
+       // -----[MEMBER 1] ROUND ROBIN ENGINE ---//
+  function executeRoundRobin(initialProcs, csOverhead = 1.0, quantum = 10.0) {
+    const r4 = x => parseFloat(x.toFixed(4));
+
+    //Clone so the original workload is never modified
+    const procs = initialProcs.map(p => ({
+      ...p,
+      remaining_time: p.burst_time,
+      start_time: 0,
+      finish_time: 0,
+      response_time: 0,
+      waiting_time: 0,
+      turnaround_time: 0,
+      slices: 0
+    }));
+
+    const readyQueue = []; //FIFO ready queue
+    const completed = [];
+    const ganttEvents = [];
+    let currentTime = 0.0, procIdx = 0;
+    let totalCS = 0, totalCSOverhead = 0.0;
+
+    //continue for member 2
+        
+
+    //   // Compute System-Wide Aggregate KPIs
+    //   const n = completed.length;
+    //   const totalBurst = completed.reduce((sum, p) => sum + p.burst_time, 0);
+    //   const totalTAT = completed.reduce((sum, p) => sum + p.turnaround_time, 0);
+    //   const totalWT = completed.reduce((sum, p) => sum + p.waiting_time, 0);
+    //   const totalRT = completed.reduce((sum, p) => sum + p.response_time, 0);
+    //   const cpuUtilization = (totalBurst / currentTime) * 100.0;
+    //   const throughput = (n / currentTime) * 1000.0; // Processes completed per 1,000 ms
+
+    //   return {
+    //     completed,
+    //     ganttEvents,
+    //     metrics: {
+    //       makespan: parseFloat(currentTime.toFixed(2)),
+    //       contextSwitches: totalContextSwitches,
+    //       totalCSTime: parseFloat(totalCSOverhead.toFixed(2)),
+    //       cpuUtilization: parseFloat(cpuUtilization.toFixed(2)),
+    //       avgTAT: parseFloat((totalTAT / n).toFixed(2)),
+    //       avgWT: parseFloat((totalWT / n).toFixed(2)),
+    //       avgRT: parseFloat((totalRT / n).toFixed(2)),
+    //       throughput: parseFloat(throughput.toFixed(4)),
+    //       totalBurst: parseFloat(totalBurst.toFixed(2))
+    //     }
+    //   };
+    // }
 
     /**
      * =========================================================================
