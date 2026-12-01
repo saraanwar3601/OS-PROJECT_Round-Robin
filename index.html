@@ -621,6 +621,100 @@
     let totalCS = 0, totalCSOverhead = 0.0;
 
     //continue for member 2
+    // -----[MEMBER 2] READY QUEUE, PREEMPTION & CONTEXT SWITCH LOOP ---//
+        const n = procs.length;
+        const qSlice = Math.max(0.0001, parseFloat(quantum) || 10.0);
+        const csPenalty = Math.max(0.0, parseFloat(csOverhead) || 0.0);
+
+        const enqueueArrived = (timeLimit) => {
+          while (procIdx < n && procs[procIdx].arrival_time <= timeLimit + 1e-9) {
+            readyQueue.push(procs[procIdx]);
+            procIdx++;
+          }
+        };
+
+        const applyContextSwitch = () => {
+          if (csPenalty > 0) {
+            const csStart = currentTime;
+            currentTime = r4(currentTime + csPenalty);
+            totalCS++;
+            totalCSOverhead = r4(totalCSOverhead + csPenalty);
+            ganttEvents.push({
+              type: 'cs',
+              label: 'CS',
+              duration: csPenalty,
+              start: csStart,
+              end: currentTime
+            });
+            enqueueArrived(currentTime);
+          }
+        };
+
+        enqueueArrived(currentTime);
+
+        while (completed.length < n) {
+          if (readyQueue.length === 0 && procIdx < n) {
+            const nextArrival = procs[procIdx].arrival_time;
+            if (nextArrival > currentTime) {
+              const idleSpan = r4(nextArrival - currentTime);
+              ganttEvents.push({
+                type: 'idle',
+                label: 'IDLE',
+                duration: idleSpan,
+                start: currentTime,
+                end: nextArrival
+              });
+              currentTime = nextArrival;
+            }
+            enqueueArrived(currentTime);
+          }
+
+          const curr = readyQueue.shift();
+          if (curr.start_time === null) {
+            curr.start_time = currentTime;
+            curr.response_time = parseFloat((curr.start_time - curr.arrival_time).toFixed(2));
+          }
+
+          const slice = r4(Math.min(curr.remaining_time, qSlice));
+          const sliceStart = currentTime;
+          currentTime = r4(currentTime + slice);
+          curr.remaining_time = r4(curr.remaining_time - slice);
+          curr.slices++;
+
+          ganttEvents.push({
+            type: 'burst',
+            label: `P${curr.pid}`,
+            duration: slice,
+            start: sliceStart,
+            end: currentTime
+          });
+
+          enqueueArrived(currentTime);
+
+          if (curr.remaining_time <= 1e-9) {
+            curr.remaining_time = 0;
+            curr.finish_time = currentTime;
+            curr.turnaround_time = parseFloat((curr.finish_time - curr.arrival_time).toFixed(2));
+            curr.waiting_time = parseFloat((curr.turnaround_time - curr.burst_time).toFixed(2));
+            completed.push(curr);
+
+            if (completed.length < n) {
+              applyContextSwitch();
+            }
+          } else {
+            applyContextSwitch();
+            readyQueue.push(curr);
+          }
+        }
+
+        const sortedCompleted = [...completed].sort((a, b) => a.pid - b.pid);
+
+        return {
+          completed: sortedCompleted,
+          ganttEvents,
+          metrics: computeMetrics(sortedCompleted, currentTime, totalCS, totalCSOverhead)
+        };
+      }
         
 
     //   // Compute System-Wide Aggregate KPIs
