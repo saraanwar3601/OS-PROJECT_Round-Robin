@@ -715,33 +715,29 @@
           metrics: computeMetrics(sortedCompleted, currentTime, totalCS, totalCSOverhead)
         };
       }
-        
+      
+    function computeMetrics(completed, currentTime, totalContextSwitches, totalCSOverhead) {
+      const n = completed.length;
+      const totalBurst = completed.reduce((sum, p) => sum + p.burst_time, 0);
+      const totalTAT = completed.reduce((sum, p) => sum + p.turnaround_time, 0);
+      const totalWT = completed.reduce((sum, p) => sum + p.waiting_time, 0);
+      const totalRT = completed.reduce((sum, p) => sum + p.response_time, 0);
+      const cpuUtilization = currentTime > 0 ? (totalBurst / currentTime) * 100.0 : 0.0;
+      const throughput = currentTime > 0 ? (n / currentTime) * 1000.0 : 0.0;
 
-    //   // Compute System-Wide Aggregate KPIs
-    //   const n = completed.length;
-    //   const totalBurst = completed.reduce((sum, p) => sum + p.burst_time, 0);
-    //   const totalTAT = completed.reduce((sum, p) => sum + p.turnaround_time, 0);
-    //   const totalWT = completed.reduce((sum, p) => sum + p.waiting_time, 0);
-    //   const totalRT = completed.reduce((sum, p) => sum + p.response_time, 0);
-    //   const cpuUtilization = (totalBurst / currentTime) * 100.0;
-    //   const throughput = (n / currentTime) * 1000.0; // Processes completed per 1,000 ms
-
-    //   return {
-    //     completed,
-    //     ganttEvents,
-    //     metrics: {
-    //       makespan: parseFloat(currentTime.toFixed(2)),
-    //       contextSwitches: totalContextSwitches,
-    //       totalCSTime: parseFloat(totalCSOverhead.toFixed(2)),
-    //       cpuUtilization: parseFloat(cpuUtilization.toFixed(2)),
-    //       avgTAT: parseFloat((totalTAT / n).toFixed(2)),
-    //       avgWT: parseFloat((totalWT / n).toFixed(2)),
-    //       avgRT: parseFloat((totalRT / n).toFixed(2)),
-    //       throughput: parseFloat(throughput.toFixed(4)),
-    //       totalBurst: parseFloat(totalBurst.toFixed(2))
-    //     }
-    //   };
-    // }
+      return {
+        makespan: parseFloat(currentTime.toFixed(2)),
+        contextSwitches: totalContextSwitches,
+        totalCSTime: parseFloat(totalCSOverhead.toFixed(2)),
+        cpuUtilization: parseFloat(cpuUtilization.toFixed(2)),
+        avgTAT: parseFloat((totalTAT / n).toFixed(2)),
+        avgWT: parseFloat((totalWT / n).toFixed(2)),
+        avgRT: parseFloat((totalRT / n).toFixed(2)),
+        throughput: parseFloat(throughput.toFixed(4)),
+        totalBurst: parseFloat(totalBurst.toFixed(2))
+      };
+    }
+  }
 
     /**
      * =========================================================================
