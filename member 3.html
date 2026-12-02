@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Round Robin Simulator</title>
+</head>
+<body>
+
+  <h1>Round Robin Simulator</h1>
+  <pre id="output"></pre>
+
+  <script>
+    const CS_OVERHEAD = 1.0;
+
+    function mulberry32(a) {
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function generateProcesses(n = 100, seed = 2234) {
+      const rnd = mulberry32(seed);
+      const ps = [];
+      for (let i = 0; i < n; i++) {
+        ps.push({
+          pid: i + 1,
+          at: Math.floor(rnd() * 101),
+          bt: 5 + Math.floor(rnd() * 46),
+        });
+      }
+      return ps;
+    }
+
+    function simulateRR(processes, q, opts = {}) {
+      const csCost = opts.csCost ?? CS_OVERHEAD;
+      const chargeFinalSwitch = opts.chargeFinalSwitch ?? true;
+
+      const pcb = processes
+        .map(p => ({ ...p, remaining: p.bt, ft: null, tat: null, wt: null }))
+        .sort((a, b) => a.at - b.at || a.pid - b.pid);
+
+      const queue = [];
+      let clock = 0, next = 0, done = 0, switches = 0;
+      const gantt = [];
+
+      const admit = () => {
+        while (next < pcb.length && pcb[next].at <= clock) queue.push(pcb[next++]);
+      };
+
+      while (done < pcb.length) {
+        admit();
+        if (queue.length === 0) { clock = pcb[next].at; continue; }
+        const p = queue.shift();
+        const run = Math.min(q, p.remaining);
+        gantt.push({ pid: p.pid, start: clock, end: clock + run });
+        clock += run;
+        p.remaining -= run;
+        admit();
+
+        if (p.remaining === 0) {
+          p.ft = clock;
+          done++;
+          const more = done < pcb.length;
+          if (more || chargeFinalSwitch) { switches++; clock += csCost; }
+        } else if (queue.length > 0) {
+          queue.push(p);
+          switches++; clock += csCost;
+        } else {
+          queue.push(p);
+        }
+      }
+
+      for (const p of pcb) { p.tat = p.ft - p.at; p.wt = p.tat - p.bt; }
+      const n = pcb.length;
+      const awt = pcb.reduce((s, p) => s + p.wt, 0) / n;
+      const atat = pcb.reduce((s, p) => s + p.tat, 0) / n;
+      return {
+        q, pcb: pcb.sort((a, b) => a.pid - b.pid), gantt,
+        switches, overhead: switches * csCost, awt, atat, makespan: clock,
+      };
+    }
+
+    const procs = generateProcesses(100, 2234);
+    const results = [3, 10, 25].map(q => {
+      const r = simulateRR(procs, q);
+      return `Quantum = ${q} ms | AWT: ${r.awt.toFixed(2)} ms | ATAT: ${r.atat.toFixed(2)} ms | Switches: ${r.switches} | Makespan: ${r.makespan} ms`;
+    });
+    document.getElementById('output').textContent = results.join('\n');
+  </script>
+
+</body>
+</html>
